@@ -1,0 +1,1258 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Controle de Estoque TI</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#0a0c10;--surface:#111418;--surface2:#181c22;--surface3:#1e242c;
+  --border:#252b35;--border2:#2e3642;--text:#e8edf5;--text2:#8a94a6;--text3:#4d5666;
+  --accent:#3b82f6;--accent2:#60a5fa;--accent-glow:rgba(59,130,246,0.15);
+  --green:#22c55e;--green-bg:rgba(34,197,94,0.1);
+  --red:#ef4444;--red-bg:rgba(239,68,68,0.1);
+  --yellow:#f59e0b;--yellow-bg:rgba(245,158,11,0.1);
+  --orange:#f97316;--orange-bg:rgba(249,115,22,0.1);
+  --radius:12px;--radius-sm:8px;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Space Grotesk',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(59,130,246,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(59,130,246,0.03) 1px,transparent 1px);background-size:48px 48px;pointer-events:none;z-index:0;}
+#app{position:relative;z-index:1;}
+
+header{padding:20px 32px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);background:rgba(10,12,16,0.9);backdrop-filter:blur(20px);position:sticky;top:0;z-index:100;}
+.logo{display:flex;align-items:center;gap:12px;}
+.logo-icon{width:36px;height:36px;background:var(--accent);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;box-shadow:0 0 20px var(--accent-glow);}
+.logo-text{font-size:16px;font-weight:700;letter-spacing:-0.5px;}
+.logo-sub{font-size:11px;color:var(--text2);font-family:'JetBrains Mono',monospace;margin-top:1px;}
+.header-right{display:flex;align-items:center;gap:10px;}
+.badge-live{display:flex;align-items:center;gap:6px;padding:4px 10px;background:var(--green-bg);border:1px solid rgba(34,197,94,0.3);border-radius:20px;font-size:11px;color:var(--green);font-weight:600;}
+.badge-live::before{content:'';width:6px;height:6px;background:var(--green);border-radius:50%;animation:pulse 2s infinite;}
+.badge-offline{display:flex;align-items:center;gap:6px;padding:4px 10px;background:var(--red-bg);border:1px solid rgba(239,68,68,0.3);border-radius:20px;font-size:11px;color:var(--red);font-weight:600;}
+.badge-offline::before{content:'';width:6px;height:6px;background:var(--red);border-radius:50%;}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1);}50%{opacity:.5;transform:scale(1.2);}}
+
+/* Sync indicator */
+.sync-bar{display:none;position:fixed;bottom:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--accent),#8b5cf6,var(--accent));background-size:200%;animation:syncAnim 1s linear infinite;z-index:9998;}
+.sync-bar.active{display:block;}
+@keyframes syncAnim{0%{background-position:0%}100%{background-position:200%}}
+
+.container{max-width:1400px;margin:0 auto;padding:32px;}
+.tabs{display:flex;gap:4px;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:4px;margin-bottom:32px;overflow-x:auto;}
+.tab{padding:10px 20px;border-radius:10px;border:none;background:transparent;color:var(--text2);font-family:'Space Grotesk',sans-serif;font-size:13px;font-weight:500;cursor:pointer;transition:all 0.2s;white-space:nowrap;display:flex;align-items:center;gap:8px;}
+.tab:hover{color:var(--text);background:var(--surface3);}
+.tab.active{background:var(--accent);color:#fff;font-weight:600;box-shadow:0 4px 12px rgba(59,130,246,0.3);}
+.tab-count{background:rgba(255,255,255,0.2);border-radius:20px;padding:1px 7px;font-size:11px;font-family:'JetBrains Mono',monospace;}
+.panel{display:none;}.panel.active{display:block;animation:fadeIn 0.3s ease;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:translateY(0);}}
+
+.kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:32px;}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px;position:relative;overflow:hidden;transition:border-color 0.2s;}
+.kpi:hover{border-color:var(--border2);}
+.kpi::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;}
+.kpi.blue::before{background:var(--accent);}
+.kpi.green::before{background:var(--green);}
+.kpi.red::before{background:var(--red);}
+.kpi.yellow::before{background:var(--yellow);}
+.kpi-label{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.8px;color:var(--text2);margin-bottom:10px;}
+.kpi-value{font-size:36px;font-weight:700;font-family:'JetBrains Mono',monospace;letter-spacing:-2px;line-height:1;margin-bottom:6px;}
+.kpi.blue .kpi-value{color:var(--accent2);}
+.kpi.green .kpi-value{color:var(--green);}
+.kpi.red .kpi-value{color:var(--red);}
+.kpi.yellow .kpi-value{color:var(--yellow);}
+.kpi-sub{font-size:12px;color:var(--text3);}
+.kpi-icon{position:absolute;bottom:16px;right:16px;font-size:32px;opacity:0.1;}
+
+.section-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;}
+.section-title{font-size:14px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:var(--text2);display:flex;align-items:center;gap:8px;}
+.section-title span{display:inline-block;width:3px;height:14px;background:var(--accent);border-radius:2px;}
+
+.table-wrapper{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;}
+.table-toolbar{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;gap:12px;align-items:center;flex-wrap:wrap;}
+.search-box{display:flex;align-items:center;gap:8px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:8px 14px;flex:1;min-width:200px;transition:border-color 0.2s;}
+.search-box:focus-within{border-color:var(--accent);}
+.search-box input{background:none;border:none;outline:none;color:var(--text);font-family:'Space Grotesk',sans-serif;font-size:13px;width:100%;}
+.search-box input::placeholder{color:var(--text3);}
+select{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:8px 12px;color:var(--text);font-family:'Space Grotesk',sans-serif;font-size:13px;cursor:pointer;outline:none;transition:border-color 0.2s;}
+select:focus{border-color:var(--accent);}
+table{width:100%;border-collapse:collapse;}
+thead tr{background:var(--surface2);border-bottom:1px solid var(--border);}
+th{padding:10px 16px;text-align:left;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;color:var(--text3);white-space:nowrap;}
+tbody tr{border-bottom:1px solid var(--border);transition:background 0.15s;}
+tbody tr:last-child{border-bottom:none;}
+tbody tr:hover{background:var(--surface2);}
+td{padding:12px 16px;font-size:13px;color:var(--text);}
+
+.code{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--accent2);background:var(--accent-glow);padding:2px 8px;border-radius:4px;}
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600;}
+.badge.ok{background:var(--green-bg);color:var(--green);border:1px solid rgba(34,197,94,0.2);}
+.badge.low{background:var(--yellow-bg);color:var(--yellow);border:1px solid rgba(245,158,11,0.2);}
+.badge.critical{background:var(--red-bg);color:var(--red);border:1px solid rgba(239,68,68,0.2);}
+.badge.entrada{background:var(--green-bg);color:var(--green);border:1px solid rgba(34,197,94,0.2);}
+.badge.saida{background:var(--red-bg);color:var(--red);border:1px solid rgba(239,68,68,0.2);}
+.badge.nivel-bastante{background:var(--green-bg);color:var(--green);border:1px solid rgba(34,197,94,0.2);}
+.badge.nivel-medio{background:var(--yellow-bg);color:var(--yellow);border:1px solid rgba(245,158,11,0.2);}
+.badge.nivel-baixo{background:var(--red-bg);color:var(--red);border:1px solid rgba(239,68,68,0.2);}
+
+.nivel-selector{display:flex;gap:6px;margin-top:4px;}
+.nivel-btn{flex:1;padding:8px 6px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface2);cursor:pointer;text-align:center;transition:all 0.2s;font-family:'Space Grotesk',sans-serif;font-size:12px;font-weight:600;color:var(--text2);}
+.nivel-btn:hover{background:var(--surface3);}
+.nivel-btn.selected-baixo{background:var(--red-bg);color:var(--red);border-color:rgba(239,68,68,0.5);}
+.nivel-btn.selected-medio{background:var(--yellow-bg);color:var(--yellow);border-color:rgba(245,158,11,0.5);}
+.nivel-btn.selected-bastante{background:var(--green-bg);color:var(--green);border-color:rgba(34,197,94,0.5);}
+.nivel-field{background:var(--surface2);border:1px solid var(--accent);border-radius:var(--radius-sm);padding:12px 14px;animation:fadeIn 0.25s ease;}
+.nivel-field label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;color:var(--accent2);display:block;margin-bottom:8px;}
+.consumivel-row{background:rgba(245,158,11,0.04);border-left:3px solid var(--yellow);}
+.consumivel-row.nivel-bastante-row{background:rgba(34,197,94,0.04);border-left:3px solid var(--green);}
+.consumivel-row.nivel-baixo-row{background:rgba(239,68,68,0.06);border-left:3px solid var(--red);}
+
+.qty{font-family:'JetBrains Mono',monospace;font-weight:600;}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:9px 18px;border-radius:var(--radius-sm);border:none;font-family:'Space Grotesk',sans-serif;font-size:13px;font-weight:600;cursor:pointer;transition:all 0.2s;white-space:nowrap;}
+.btn-primary{background:var(--accent);color:#fff;box-shadow:0 4px 12px rgba(59,130,246,0.25);}
+.btn-primary:hover{background:#2563eb;transform:translateY(-1px);}
+.btn-green{background:var(--green-bg);color:var(--green);border:1px solid rgba(34,197,94,0.3);}
+.btn-green:hover{background:rgba(34,197,94,0.15);}
+.btn-red{background:var(--red-bg);color:var(--red);border:1px solid rgba(239,68,68,0.3);}
+.btn-red:hover{background:rgba(239,68,68,0.15);}
+.btn-yellow{background:var(--yellow-bg);color:var(--yellow);border:1px solid rgba(245,158,11,0.3);}
+.btn-yellow:hover{background:rgba(245,158,11,0.15);}
+.btn-ghost{background:transparent;color:var(--text2);border:1px solid var(--border);}
+.btn-ghost:hover{background:var(--surface2);color:var(--text);}
+.btn-sm{padding:5px 10px;font-size:12px;border-radius:6px;}
+
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.75);backdrop-filter:blur(10px);z-index:999;align-items:center;justify-content:center;}
+.modal-overlay.open{display:flex;}
+.modal{background:var(--surface);border:1px solid var(--border2);border-radius:16px;width:100%;max-width:520px;max-height:90vh;overflow-y:auto;animation:slideUp 0.3s ease;box-shadow:0 24px 80px rgba(0,0,0,0.5);}
+@keyframes slideUp{from{opacity:0;transform:translateY(20px) scale(0.97);}to{opacity:1;transform:translateY(0) scale(1);}}
+.modal-header{padding:20px 24px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.modal-title{font-size:16px;font-weight:700;display:flex;align-items:center;gap:8px;}
+.modal-body{padding:24px;display:flex;flex-direction:column;gap:16px;}
+.modal-footer{padding:16px 24px;border-top:1px solid var(--border);display:flex;gap:10px;justify-content:flex-end;}
+.close-btn{background:none;border:none;color:var(--text2);font-size:20px;cursor:pointer;padding:2px 6px;border-radius:6px;transition:all 0.2s;}
+.close-btn:hover{background:var(--surface3);color:var(--text);}
+.field{display:flex;flex-direction:column;gap:6px;}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;color:var(--text2);}
+label .required{color:var(--red);margin-left:2px;}
+input,textarea{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 14px;color:var(--text);font-family:'Space Grotesk',sans-serif;font-size:13px;outline:none;transition:border-color 0.2s,box-shadow 0.2s;width:100%;}
+input:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-glow);}
+input::placeholder{color:var(--text3);}
+
+.autocomplete-wrap{position:relative;}
+.autocomplete-dropdown{position:absolute;top:calc(100% + 4px);left:0;right:0;background:var(--surface);border:1px solid var(--accent);border-radius:var(--radius-sm);max-height:220px;overflow-y:auto;z-index:200;display:none;box-shadow:0 8px 24px rgba(0,0,0,0.4);}
+.autocomplete-dropdown.open{display:block;}
+.ac-item{padding:10px 14px;font-size:13px;cursor:pointer;display:flex;align-items:center;gap:10px;transition:background 0.15s;border-bottom:1px solid var(--border);}
+.ac-item:last-child{border-bottom:none;}
+.ac-item:hover{background:var(--surface2);}
+.ac-code{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--accent2);background:var(--accent-glow);padding:2px 6px;border-radius:4px;flex-shrink:0;}
+.ac-name{flex:1;}
+.ac-cat{font-size:11px;color:var(--text3);}
+.ac-stock{font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:600;flex-shrink:0;}
+.ac-stock.ok{color:var(--green);}.ac-stock.low{color:var(--yellow);}.ac-stock.zero{color:var(--red);}
+.ac-empty{padding:14px;text-align:center;color:var(--text3);font-size:13px;}
+.item-preview{display:none;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px 14px;font-size:13px;align-items:center;gap:10px;flex-wrap:wrap;}
+.item-preview.visible{display:flex;}
+
+.toast-container{position:fixed;bottom:24px;right:24px;display:flex;flex-direction:column;gap:8px;z-index:9999;}
+.toast{background:var(--surface);border:1px solid var(--border2);border-radius:var(--radius-sm);padding:12px 16px;display:flex;align-items:center;gap:10px;font-size:13px;font-weight:500;min-width:280px;box-shadow:0 8px 24px rgba(0,0,0,0.3);animation:slideIn 0.3s ease;}
+@keyframes slideIn{from{opacity:0;transform:translateX(20px);}to{opacity:1;transform:translateX(0);}}
+.toast.success{border-left:3px solid var(--green);}
+.toast.error{border-left:3px solid var(--red);}
+.toast.info{border-left:3px solid var(--accent);}
+.toast.warning{border-left:3px solid var(--yellow);}
+
+.empty-state{text-align:center;padding:60px 20px;color:var(--text3);}
+.empty-state .icon{font-size:48px;margin-bottom:12px;opacity:0.4;}
+.empty-state p{font-size:14px;}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:600;background:var(--surface3);color:var(--text2);border:1px solid var(--border);}
+.chip.consumivel{background:rgba(245,158,11,0.12);color:var(--yellow);border-color:rgba(245,158,11,0.3);}
+.stock-bar{display:flex;align-items:center;gap:8px;}
+.bar-track{flex:1;height:4px;background:var(--surface3);border-radius:4px;overflow:hidden;min-width:60px;}
+.bar-fill{height:100%;border-radius:4px;transition:width 0.4s ease;}
+
+.history-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px 20px;display:flex;align-items:center;gap:16px;transition:border-color 0.2s;}
+.history-card:hover{border-color:var(--border2);}
+.h-icon{width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;}
+.h-icon.in{background:var(--green-bg);}.h-icon.out{background:var(--red-bg);}
+.h-info{flex:1;min-width:0;}
+.h-title{font-size:13px;font-weight:600;margin-bottom:3px;}
+.h-sub{font-size:12px;color:var(--text2);}
+.h-right{text-align:right;flex-shrink:0;}
+.h-qty{font-family:'JetBrains Mono',monospace;font-size:14px;font-weight:700;}
+.h-qty.in{color:var(--green);}.h-qty.out{color:var(--red);}
+.h-date{font-size:11px;color:var(--text3);margin-top:3px;}
+
+.alert-banner{background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.25);border-radius:var(--radius);padding:14px 20px;display:flex;align-items:center;gap:12px;margin-bottom:12px;font-size:13px;}
+.alert-banner .icon{font-size:18px;flex-shrink:0;}
+.alert-banner strong{color:var(--red);}
+
+.pagination{display:flex;align-items:center;justify-content:space-between;padding:12px 20px;border-top:1px solid var(--border);font-size:12px;color:var(--text2);}
+.pagination-btns{display:flex;gap:4px;}
+.page-btn{width:28px;height:28px;border-radius:6px;border:1px solid var(--border);background:none;color:var(--text2);font-size:12px;font-family:'Space Grotesk',sans-serif;cursor:pointer;transition:all 0.15s;display:flex;align-items:center;justify-content:center;}
+.page-btn:hover{background:var(--surface2);color:var(--text);}
+.page-btn.active{background:var(--accent);color:#fff;border-color:var(--accent);}
+.page-btn:disabled{opacity:0.3;cursor:not-allowed;}
+
+.quick-actions{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:24px;}
+.quick-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px;cursor:pointer;transition:all 0.2s;display:flex;align-items:center;gap:16px;}
+.quick-card:hover{border-color:var(--border2);transform:translateY(-2px);}
+.quick-card.entrada:hover{border-color:rgba(34,197,94,0.4);background:rgba(34,197,94,0.04);}
+.quick-card.saida:hover{border-color:rgba(239,68,68,0.4);background:rgba(239,68,68,0.04);}
+.quick-icon{width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0;}
+.quick-icon.entrada{background:var(--green-bg);}.quick-icon.saida{background:var(--red-bg);}
+.quick-text h3{font-size:15px;font-weight:700;margin-bottom:3px;}
+.quick-text p{font-size:12px;color:var(--text2);}
+
+.consumivel-alert-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px 16px;display:flex;align-items:center;gap:12px;margin-bottom:6px;}
+.consumivel-alert-card.baixo{border-left:3px solid var(--red);background:rgba(239,68,68,0.04);}
+.consumivel-alert-card.medio{border-left:3px solid var(--yellow);background:rgba(245,158,11,0.04);}
+.ca-icon{font-size:18px;flex-shrink:0;}
+.ca-info{flex:1;}
+.ca-nome{font-size:13px;font-weight:600;}
+.ca-sub{font-size:12px;color:var(--text2);margin-top:2px;}
+
+.confirm-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.75);backdrop-filter:blur(8px);z-index:1100;align-items:center;justify-content:center;}
+.confirm-overlay.open{display:flex;}
+.confirm-box{background:var(--surface);border:1px solid var(--border2);border-radius:16px;padding:28px;max-width:380px;width:90%;text-align:center;animation:slideUp 0.25s ease;}
+.confirm-box .icon{font-size:40px;margin-bottom:12px;}
+.confirm-box h3{font-size:17px;font-weight:700;margin-bottom:8px;}
+.confirm-box p{font-size:13px;color:var(--text2);margin-bottom:20px;}
+.confirm-btns{display:flex;gap:10px;justify-content:center;}
+
+.backup-bar{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 20px;display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:10px;}
+.backup-bar-left{font-size:13px;color:var(--text2);}
+.backup-bar-left strong{color:var(--text);}
+.backup-bar-btns{display:flex;gap:8px;}
+
+/* Loading overlay */
+.loading-screen{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;gap:16px;}
+.loading-screen.hidden{display:none;}
+.loading-spinner{width:40px;height:40px;border:3px solid var(--border2);border-top-color:var(--accent);border-radius:50%;animation:spin 0.8s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.loading-text{font-size:14px;color:var(--text2);}
+
+::-webkit-scrollbar{width:6px;height:6px;}
+::-webkit-scrollbar-track{background:var(--surface);}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px;}
+
+@media(max-width:768px){
+  .container{padding:16px;}
+  .kpi-grid{grid-template-columns:repeat(2,1fr);}
+  header{padding:14px 16px;}
+  .quick-actions{grid-template-columns:1fr;}
+}
+</style>
+</head>
+<body>
+
+<div class="loading-screen" id="loading-screen">
+  <div class="loading-spinner"></div>
+  <div class="loading-text">Conectando ao servidor...</div>
+</div>
+
+<div class="sync-bar" id="sync-bar"></div>
+
+<div id="app">
+<header>
+  <div class="logo">
+    <div class="logo-icon">🖥️</div>
+    <div>
+      <div class="logo-text">Estoque TI</div>
+      <div class="logo-sub">Gestão de Patrimônio</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div id="status-badge" class="badge-offline">CONECTANDO...</div>
+  </div>
+</header>
+
+<div class="container">
+  <div class="tabs">
+    <button class="tab active" onclick="showTab('painel')">📊 Painel <span class="tab-count" id="tab-painel-count">-</span></button>
+    <button class="tab" onclick="showTab('estoque')">📦 Estoque <span class="tab-count" id="tab-estoque-count">-</span></button>
+    <button class="tab" onclick="showTab('consumiveis')">🧪 Consumíveis <span class="tab-count" id="tab-consumiveis-count">-</span></button>
+    <button class="tab" onclick="showTab('entradas')">📥 Entradas <span class="tab-count" id="tab-entradas-count">-</span></button>
+    <button class="tab" onclick="showTab('saidas')">📤 Saídas <span class="tab-count" id="tab-saidas-count">-</span></button>
+    <button class="tab" onclick="showTab('historico')">📋 Histórico <span class="tab-count" id="tab-historico-count">-</span></button>
+  </div>
+
+  <div id="panel-painel" class="panel active">
+    <div class="kpi-grid" id="kpi-grid"></div>
+    <div class="quick-actions">
+      <div class="quick-card entrada" onclick="openModal('entrada')"><div class="quick-icon entrada">📥</div><div class="quick-text"><h3>Registrar Entrada</h3><p>Material chegou? Adicione ao estoque</p></div></div>
+      <div class="quick-card saida" onclick="openModal('saida')"><div class="quick-icon saida">📤</div><div class="quick-text"><h3>Registrar Saída</h3><p>Alguém retirou material? Registre aqui</p></div></div>
+    </div>
+    <div id="painel-alerts"></div>
+    <div id="painel-consumivel-alerts"></div>
+    <div class="section-header" style="margin-top:24px">
+      <div class="section-title"><span></span> Movimentações Recentes</div>
+    </div>
+    <div id="recent-movements" style="display:flex;flex-direction:column;gap:8px;"></div>
+  </div>
+
+  <div id="panel-estoque" class="panel">
+    <div class="section-header">
+      <div class="section-title"><span></span> Itens Cadastrados</div>
+      <button class="btn btn-primary" onclick="openModal('cadastro')">+ Novo Item</button>
+    </div>
+    <div class="table-wrapper">
+      <div class="table-toolbar">
+        <div class="search-box"><span>🔍</span><input type="text" id="search-estoque" placeholder="Buscar item ou código..." oninput="renderEstoque()"></div>
+        <select id="filter-categoria" onchange="renderEstoque()">
+          <option value="">Todas as categorias</option>
+          <option>Periférico</option><option>Componente</option><option>Acessório</option><option>Equipamento</option><option>Consumível</option>
+        </select>
+        <select id="filter-status" onchange="renderEstoque()">
+          <option value="">Todos os status</option>
+          <option value="ok">✅ OK</option><option value="low">⚠️ Baixo</option><option value="critical">🔴 Crítico</option>
+        </select>
+      </div>
+      <div style="overflow-x:auto">
+        <table>
+          <thead><tr><th>Código</th><th>Item</th><th>Categoria</th><th>Local</th><th>Mínimo</th><th>Estoque / Nível</th><th>Status</th><th>Ações</th></tr></thead>
+          <tbody id="tbody-estoque"></tbody>
+        </table>
+      </div>
+      <div class="pagination" id="paginacao-estoque"></div>
+    </div>
+  </div>
+
+  <div id="panel-consumiveis" class="panel">
+    <div class="section-header">
+      <div class="section-title"><span></span> Controle de Consumíveis</div>
+      <button class="btn btn-primary" onclick="openModal('cadastro');setTimeout(()=>{document.getElementById('cad-categoria').value='Consumível';toggleNivelField('cad');},150)">+ Novo Consumível</button>
+    </div>
+    <div style="background:rgba(245,158,11,0.06);border:1px solid rgba(245,158,11,0.2);border-radius:var(--radius);padding:14px 20px;margin-bottom:20px;font-size:13px;color:var(--text2);">
+      🧪 Consumíveis usam nível de estoque ao invés de quantidade. Atualize conforme o consumo.
+    </div>
+    <div class="table-wrapper">
+      <div class="table-toolbar">
+        <div class="search-box"><span>🔍</span><input type="text" id="search-consumiveis" placeholder="Buscar consumível..." oninput="renderConsumiveis()"></div>
+        <select id="filter-nivel" onchange="renderConsumiveis()">
+          <option value="">Todos os níveis</option>
+          <option value="baixo">🔴 Baixo — pedir mais</option>
+          <option value="medio">🟡 Médio — atenção</option>
+          <option value="bastante">🟢 Bastante — ok</option>
+        </select>
+      </div>
+      <div style="overflow-x:auto">
+        <table>
+          <thead><tr><th>Código</th><th>Item</th><th>Local</th><th>Nível Atual</th><th>Atualizar Nível</th><th>Ações</th></tr></thead>
+          <tbody id="tbody-consumiveis"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div id="panel-entradas" class="panel">
+    <div class="section-header">
+      <div class="section-title"><span></span> Registro de Entradas</div>
+      <button class="btn btn-green" onclick="openModal('entrada')">📥 Nova Entrada</button>
+    </div>
+    <div class="table-wrapper">
+      <div class="table-toolbar">
+        <div class="search-box"><span>🔍</span><input type="text" id="search-entradas" placeholder="Buscar..." oninput="renderEntradas()"></div>
+        <input type="date" id="filter-ent-data" style="background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:8px 12px;color:var(--text);font-family:'Space Grotesk',sans-serif;font-size:13px;outline:none;" onchange="renderEntradas()">
+        <button class="btn btn-ghost btn-sm" onclick="document.getElementById('filter-ent-data').value='';renderEntradas()">✕</button>
+      </div>
+      <div style="overflow-x:auto">
+        <table>
+          <thead><tr><th>Data</th><th>Código</th><th>Item</th><th>Qtd</th><th>Responsável</th><th>Observação</th><th>Ações</th></tr></thead>
+          <tbody id="tbody-entradas"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div id="panel-saidas" class="panel">
+    <div class="section-header">
+      <div class="section-title"><span></span> Registro de Saídas</div>
+      <button class="btn btn-red" onclick="openModal('saida')">📤 Nova Saída</button>
+    </div>
+    <div class="table-wrapper">
+      <div class="table-toolbar">
+        <div class="search-box"><span>🔍</span><input type="text" id="search-saidas" placeholder="Buscar..." oninput="renderSaidas()"></div>
+        <input type="date" id="filter-sai-data" style="background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:8px 12px;color:var(--text);font-family:'Space Grotesk',sans-serif;font-size:13px;outline:none;" onchange="renderSaidas()">
+        <button class="btn btn-ghost btn-sm" onclick="document.getElementById('filter-sai-data').value='';renderSaidas()">✕</button>
+      </div>
+      <div style="overflow-x:auto">
+        <table>
+          <thead><tr><th>Data</th><th>Hora</th><th>Quem Pegou</th><th>Código</th><th>Item</th><th>Qtd</th><th>Setor</th><th>Destino</th><th>Ações</th></tr></thead>
+          <tbody id="tbody-saidas"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div id="panel-historico" class="panel">
+    <div class="section-header"><div class="section-title"><span></span> Histórico de Movimentações</div></div>
+    <div class="table-toolbar" style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius) var(--radius) 0 0;">
+      <div class="search-box"><span>🔍</span><input type="text" id="search-historico" placeholder="Buscar..." oninput="renderHistorico()"></div>
+      <select id="filter-tipo" onchange="renderHistorico()">
+        <option value="">Tudo</option>
+        <option value="entrada">📥 Entradas</option>
+        <option value="saida">📤 Saídas</option>
+      </select>
+      <input type="date" id="filter-hist-de" style="background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:8px 12px;color:var(--text);font-family:'Space Grotesk',sans-serif;font-size:13px;outline:none;" onchange="renderHistorico()">
+      <input type="date" id="filter-hist-ate" style="background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:8px 12px;color:var(--text);font-family:'Space Grotesk',sans-serif;font-size:13px;outline:none;" onchange="renderHistorico()">
+      <button class="btn btn-ghost btn-sm" onclick="limparFiltrosHistorico()">✕ Limpar</button>
+    </div>
+    <div class="backup-bar" style="border-top:none;border-radius:0;border-bottom:1px solid var(--border);">
+      <div class="backup-bar-left"><strong>Backup</strong> — Exporte ou importe os dados</div>
+      <div class="backup-bar-btns">
+        <button class="btn btn-ghost btn-sm" onclick="exportarBackup()">⬇️ Exportar JSON</button>
+        <button class="btn btn-ghost btn-sm" onclick="document.getElementById('import-file').click()">⬆️ Importar JSON</button>
+        <input type="file" id="import-file" accept=".json" style="display:none" onchange="importarBackup(event)">
+      </div>
+    </div>
+    <div id="historico-list" style="display:flex;flex-direction:column;gap:8px;background:var(--surface);border:1px solid var(--border);border-top:none;border-radius:0 0 var(--radius) var(--radius);padding:16px;"></div>
+  </div>
+</div>
+
+<!-- MODAL ENTRADA -->
+<div class="modal-overlay" id="modal-entrada">
+  <div class="modal">
+    <div class="modal-header"><div class="modal-title">📥 <span style="color:var(--green)">Registrar Entrada</span></div><button class="close-btn" onclick="closeModal('entrada')">✕</button></div>
+    <div class="modal-body">
+      <div class="field-row">
+        <div class="field"><label>Data <span class="required">*</span></label><input type="date" id="ent-data"></div>
+        <div class="field"><label>Responsável <span class="required">*</span></label><input type="text" id="ent-responsavel" placeholder="Nome do responsável"></div>
+      </div>
+      <div class="field">
+        <label>Item / Código <span class="required">*</span></label>
+        <div class="autocomplete-wrap">
+          <input type="text" id="ent-busca" placeholder="Digite código ou nome..." autocomplete="off" onblur="setTimeout(()=>tentarAutoSelect('ent'),200)">
+          <div class="autocomplete-dropdown" id="ent-dropdown"></div>
+        </div>
+        <input type="hidden" id="ent-codigo-hidden">
+      </div>
+      <div class="item-preview" id="ent-preview"></div>
+      <div class="field-row">
+        <div class="field"><label>Quantidade <span class="required">*</span></label><input type="number" id="ent-qtd" placeholder="0" min="1"></div>
+        <div class="field"><label>Observação</label><input type="text" id="ent-obs" placeholder="Opcional"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('entrada')">Cancelar</button>
+      <button class="btn btn-green" onclick="salvarEntrada()">✓ Confirmar Entrada</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL SAIDA -->
+<div class="modal-overlay" id="modal-saida">
+  <div class="modal">
+    <div class="modal-header"><div class="modal-title">📤 <span style="color:var(--red)">Registrar Saída</span></div><button class="close-btn" onclick="closeModal('saida')">✕</button></div>
+    <div class="modal-body">
+      <div class="field-row">
+        <div class="field"><label>Data <span class="required">*</span></label><input type="date" id="sai-data"></div>
+        <div class="field"><label>Hora</label><input type="time" id="sai-hora"></div>
+      </div>
+      <div class="field"><label>Quem Pegou <span class="required">*</span></label><input type="text" id="sai-pessoa" placeholder="Nome completo"></div>
+      <div class="field">
+        <label>Item / Código <span class="required">*</span></label>
+        <div class="autocomplete-wrap">
+          <input type="text" id="sai-busca" placeholder="Digite código ou nome..." autocomplete="off" onblur="setTimeout(()=>tentarAutoSelect('sai'),200)">
+          <div class="autocomplete-dropdown" id="sai-dropdown"></div>
+        </div>
+        <input type="hidden" id="sai-codigo-hidden">
+      </div>
+      <div class="item-preview" id="sai-preview"></div>
+      <div class="field-row">
+        <div class="field"><label>Quantidade <span class="required">*</span></label><input type="number" id="sai-qtd" placeholder="0" min="1"></div>
+        <div class="field"><label>Setor / Finalidade <span class="required">*</span></label><input type="text" id="sai-setor" placeholder="Ex: Suporte, TI, RH..."></div>
+      </div>
+      <div class="field"><label>Destino</label><input type="text" id="sai-destino" placeholder="Ex: Sala 203"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('saida')">Cancelar</button>
+      <button class="btn btn-red" onclick="salvarSaida()">✓ Confirmar Saída</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL CADASTRO -->
+<div class="modal-overlay" id="modal-cadastro">
+  <div class="modal">
+    <div class="modal-header"><div class="modal-title">📦 Cadastrar Novo Item</div><button class="close-btn" onclick="closeModal('cadastro')">✕</button></div>
+    <div class="modal-body">
+      <div class="field-row">
+        <div class="field"><label>Código <span class="required">*</span></label><input type="text" id="cad-codigo" placeholder="Ex: TI-041"></div>
+        <div class="field"><label>Categoria <span class="required">*</span></label>
+          <select id="cad-categoria" style="width:100%;padding:10px 14px;font-size:13px;" onchange="toggleNivelField('cad')">
+            <option value="">Selecione...</option>
+            <option>Periférico</option><option>Componente</option><option>Acessório</option><option>Equipamento</option><option>Consumível</option>
+          </select>
+        </div>
+      </div>
+      <div class="field"><label>Nome do Item <span class="required">*</span></label><input type="text" id="cad-nome" placeholder="Ex: Pasta Térmica"></div>
+      <div id="cad-nivel-field" style="display:none;" class="nivel-field">
+        <label>🧪 Nível de Estoque <span class="required">*</span></label>
+        <div class="nivel-selector">
+          <div class="nivel-btn" id="cad-nivel-baixo" onclick="selecionarNivel('cad','baixo')">🔴 Baixo<br><small style="font-weight:400;color:var(--text3)">Pedir mais</small></div>
+          <div class="nivel-btn" id="cad-nivel-medio" onclick="selecionarNivel('cad','medio')">🟡 Médio<br><small style="font-weight:400;color:var(--text3)">Atenção</small></div>
+          <div class="nivel-btn" id="cad-nivel-bastante" onclick="selecionarNivel('cad','bastante')">🟢 Bastante<br><small style="font-weight:400;color:var(--text3)">OK</small></div>
+        </div>
+        <input type="hidden" id="cad-nivel" value="">
+      </div>
+      <div id="cad-minimo-field" class="field-row">
+        <div class="field"><label>Qtd Mínima <span class="required">*</span></label><input type="number" id="cad-minimo" placeholder="0" min="0"></div>
+        <div class="field"><label>Localização</label><input type="text" id="cad-local" placeholder="Ex: Armário TI"></div>
+      </div>
+      <div id="cad-local-consumivel" class="field" style="display:none;">
+        <label>Localização</label><input type="text" id="cad-local-c" placeholder="Ex: Armário TI">
+      </div>
+      <div class="field"><label>Observação</label><input type="text" id="cad-obs" placeholder="Opcional"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('cadastro')">Cancelar</button>
+      <button class="btn btn-primary" onclick="salvarCadastro()">✓ Cadastrar Item</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL EDITAR -->
+<div class="modal-overlay" id="modal-editar">
+  <div class="modal">
+    <div class="modal-header"><div class="modal-title">✏️ Editar Item</div><button class="close-btn" onclick="closeModal('editar')">✕</button></div>
+    <div class="modal-body">
+      <div class="field-row">
+        <div class="field"><label>Código</label><input type="text" id="edit-codigo" disabled style="opacity:0.6;cursor:not-allowed;"></div>
+        <div class="field"><label>Categoria <span class="required">*</span></label>
+          <select id="edit-categoria" style="width:100%;padding:10px 14px;font-size:13px;" onchange="toggleNivelField('edit')">
+            <option>Periférico</option><option>Componente</option><option>Acessório</option><option>Equipamento</option><option>Consumível</option>
+          </select>
+        </div>
+      </div>
+      <div class="field"><label>Nome <span class="required">*</span></label><input type="text" id="edit-nome"></div>
+      <div id="edit-nivel-field" style="display:none;" class="nivel-field">
+        <label>🧪 Nível de Estoque <span class="required">*</span></label>
+        <div class="nivel-selector">
+          <div class="nivel-btn" id="edit-nivel-baixo" onclick="selecionarNivel('edit','baixo')">🔴 Baixo<br><small style="font-weight:400;color:var(--text3)">Pedir mais</small></div>
+          <div class="nivel-btn" id="edit-nivel-medio" onclick="selecionarNivel('edit','medio')">🟡 Médio<br><small style="font-weight:400;color:var(--text3)">Atenção</small></div>
+          <div class="nivel-btn" id="edit-nivel-bastante" onclick="selecionarNivel('edit','bastante')">🟢 Bastante<br><small style="font-weight:400;color:var(--text3)">OK</small></div>
+        </div>
+        <input type="hidden" id="edit-nivel" value="">
+      </div>
+      <div id="edit-minimo-field" class="field-row">
+        <div class="field"><label>Qtd Mínima <span class="required">*</span></label><input type="number" id="edit-minimo" min="0"></div>
+        <div class="field"><label>Localização</label><input type="text" id="edit-local"></div>
+      </div>
+      <div id="edit-local-consumivel" class="field" style="display:none;">
+        <label>Localização</label><input type="text" id="edit-local-c">
+      </div>
+      <div class="field"><label>Observação</label><input type="text" id="edit-obs"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('editar')">Cancelar</button>
+      <button class="btn btn-primary" onclick="salvarEdicao()">✓ Salvar</button>
+    </div>
+  </div>
+</div>
+
+<div class="confirm-overlay" id="confirm-overlay">
+  <div class="confirm-box">
+    <div class="icon" id="confirm-icon">⚠️</div>
+    <h3 id="confirm-title">Confirmar ação</h3>
+    <p id="confirm-msg"></p>
+    <div class="confirm-btns">
+      <button class="btn btn-ghost" onclick="confirmReject()">Cancelar</button>
+      <button class="btn" id="confirm-ok-btn" onclick="confirmAccept()">Confirmar</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-container" id="toast-container"></div>
+</div>
+
+<script>
+// ============================================================
+// API + SYNC
+// ============================================================
+let state = { estoque: [], entradas: [], saidas: [] };
+let _saving = false;
+let _pendingSave = false;
+
+async function carregarDados() {
+  try {
+    const res = await fetch('/dados');
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    state = await res.json();
+    state.estoque.forEach(i => { if (!i.nivel) i.nivel = ''; });
+    document.getElementById('loading-screen').classList.add('hidden');
+    setOnline(true);
+    syncStockCounts();
+    renderPainel();
+    updateCounts();
+  } catch(e) {
+    document.getElementById('loading-screen').classList.add('hidden');
+    setOnline(false);
+    toast('Não foi possível conectar ao servidor', 'error');
+  }
+}
+
+async function salvarDados() {
+  if (_saving) { _pendingSave = true; return; }
+  _saving = true;
+  document.getElementById('sync-bar').classList.add('active');
+  try {
+    const res = await fetch('/dados', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(state)
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    setOnline(true);
+  } catch(e) {
+    toast('Erro ao salvar dados no servidor', 'error');
+    setOnline(false);
+  } finally {
+    _saving = false;
+    document.getElementById('sync-bar').classList.remove('active');
+    if (_pendingSave) { _pendingSave = false; salvarDados(); }
+  }
+}
+
+function setOnline(online) {
+  const badge = document.getElementById('status-badge');
+  badge.className = online ? 'badge-live' : 'badge-offline';
+  badge.textContent = online ? 'CONECTADO' : 'OFFLINE';
+}
+
+// SSE — receber atualizações dos outros usuários
+function conectarSSE() {
+  const es = new EventSource('/eventos');
+  es.addEventListener('conectado', () => setOnline(true));
+  es.addEventListener('atualizado', () => {
+    // Outro usuário salvou — recarregar dados
+    carregarDados().then(() => {
+      const tab = document.querySelector('.tab.active');
+      if (tab) {
+        const nome = tab.onclick?.toString().match(/'(\w+)'/)?.[1];
+        if (nome) reRender(nome);
+      }
+      toast('🔄 Dados atualizados por outro usuário', 'info');
+    });
+  });
+  es.onerror = () => { setOnline(false); setTimeout(conectarSSE, 5000); };
+}
+
+function reRender(nome) {
+  if (nome==='painel') renderPainel();
+  else if (nome==='estoque') renderEstoque();
+  else if (nome==='consumiveis') renderConsumiveis();
+  else if (nome==='entradas') renderEntradas();
+  else if (nome==='saidas') renderSaidas();
+  else if (nome==='historico') renderHistorico();
+}
+
+// ============================================================
+// STATE UTILS
+// ============================================================
+function syncStockCounts() {
+  state.estoque.forEach(item => {
+    item.entradas = state.entradas.filter(e => e.codigo === item.codigo).reduce((s,e) => s + Number(e.qtd), 0);
+    item.saidas   = state.saidas.filter(s => s.codigo === item.codigo).reduce((s,e) => s + Number(e.qtd), 0);
+  });
+}
+function getStock(item) { return item.entradas - item.saidas; }
+function isConsumivel(item) { return item.categoria === 'Consumível'; }
+function getStatus(item) {
+  if (isConsumivel(item)) {
+    const n = item.nivel || 'medio';
+    if (n === 'baixo') return 'critical';
+    if (n === 'medio') return 'low';
+    return 'ok';
+  }
+  const s = getStock(item);
+  if (s <= 0) return 'critical';
+  if (s <= item.minimo) return 'low';
+  return 'ok';
+}
+
+// ============================================================
+// NIVEL CONSUMÍVEL
+// ============================================================
+function toggleNivelField(prefix) {
+  const cat = document.getElementById(prefix+'-categoria').value;
+  const isC = cat === 'Consumível';
+  document.getElementById(prefix+'-nivel-field').style.display = isC ? 'block' : 'none';
+  if (prefix==='cad') {
+    document.getElementById('cad-minimo-field').style.display = isC ? 'none' : 'grid';
+    document.getElementById('cad-local-consumivel').style.display = isC ? 'block' : 'none';
+  } else {
+    document.getElementById('edit-minimo-field').style.display = isC ? 'none' : 'grid';
+    document.getElementById('edit-local-consumivel').style.display = isC ? 'block' : 'none';
+  }
+}
+function selecionarNivel(prefix, nivel) {
+  ['baixo','medio','bastante'].forEach(n => {
+    const btn = document.getElementById(prefix+'-nivel-'+n);
+    if (btn) btn.className = 'nivel-btn' + (n===nivel ? ' selected-'+n : '');
+  });
+  document.getElementById(prefix+'-nivel').value = nivel;
+}
+async function atualizarNivel(codigo, nivel) {
+  const item = state.estoque.find(i => i.codigo === codigo);
+  if (!item) return;
+  item.nivel = nivel;
+  await salvarDados();
+  const labels = { baixo:'🔴 Baixo', medio:'🟡 Médio', bastante:'🟢 Bastante' };
+  toast(`"${item.nome}" → ${labels[nivel]}`, nivel==='baixo'?'error':nivel==='medio'?'warning':'success');
+  renderConsumiveis();
+  renderPainel();
+  updateCounts();
+}
+
+// ============================================================
+// TABS
+// ============================================================
+function showTab(name) {
+  const tabs = ['painel','estoque','consumiveis','entradas','saidas','historico'];
+  document.querySelectorAll('.tab').forEach((t,i) => t.classList.toggle('active', tabs[i]===name));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('panel-'+name).classList.add('active');
+  reRender(name);
+}
+
+// ============================================================
+// PAINEL
+// ============================================================
+function renderPainel() {
+  syncStockCounts();
+  const nc = state.estoque.filter(i=>!isConsumivel(i));
+  const cons = state.estoque.filter(i=>isConsumivel(i));
+  const criticos = nc.filter(i=>getStatus(i)==='critical').length;
+  const baixos   = nc.filter(i=>getStatus(i)==='low').length;
+  const cBaixo   = cons.filter(i=>(i.nivel||'medio')==='baixo').length;
+  const cMedio   = cons.filter(i=>(i.nivel||'medio')==='medio').length;
+  const totalEst = nc.reduce((s,i)=>s+getStock(i),0);
+
+  document.getElementById('kpi-grid').innerHTML = `
+    <div class="kpi blue"><div class="kpi-label">Itens Cadastrados</div><div class="kpi-value">${state.estoque.length}</div><div class="kpi-sub">${cons.length} consumíveis</div><div class="kpi-icon">📦</div></div>
+    <div class="kpi red"><div class="kpi-label">Situação Crítica</div><div class="kpi-value">${criticos}</div><div class="kpi-sub">estoque zerado</div><div class="kpi-icon">🔴</div></div>
+    <div class="kpi yellow"><div class="kpi-label">Estoque Baixo</div><div class="kpi-value">${baixos}</div><div class="kpi-sub">abaixo do mínimo</div><div class="kpi-icon">⚠️</div></div>
+    <div class="kpi ${cBaixo>0?'red':cMedio>0?'yellow':'green'}"><div class="kpi-label">Consumíveis</div><div class="kpi-value">${cBaixo>0?cBaixo:cMedio>0?cMedio:cons.length}</div><div class="kpi-sub">${cBaixo>0?'precisam ser comprados':cMedio>0?'nível médio, atenção':'todos em nível bom'}</div><div class="kpi-icon">🧪</div></div>`;
+
+  document.getElementById('painel-alerts').innerHTML = (criticos+baixos>0)
+    ? `<div class="alert-banner"><div class="icon">🚨</div><div><strong>${criticos+baixos} itens precisam de atenção.</strong> Verifique o estoque.</div></div>` : '';
+
+  let cAlerts = '';
+  if (cBaixo>0) {
+    cAlerts += `<div class="alert-banner" style="background:rgba(239,68,68,0.08);border-color:rgba(239,68,68,0.25);margin-bottom:8px;"><div class="icon">🛒</div><div><strong>${cBaixo} consumível(is) em nível BAIXO</strong> — é hora de comprar!</div></div>`;
+    state.estoque.filter(i=>isConsumivel(i)&&(i.nivel||'medio')==='baixo').forEach(i=>{
+      cAlerts += `<div class="consumivel-alert-card baixo"><div class="ca-icon">🔴</div><div class="ca-info"><div class="ca-nome">${i.nome}</div><div class="ca-sub">${i.codigo}${i.local?' · '+i.local:''}</div></div><span class="badge critical">Pedir mais</span></div>`;
+    });
+  }
+  if (cMedio>0) {
+    state.estoque.filter(i=>isConsumivel(i)&&(i.nivel||'medio')==='medio').forEach(i=>{
+      cAlerts += `<div class="consumivel-alert-card medio"><div class="ca-icon">🟡</div><div class="ca-info"><div class="ca-nome">${i.nome}</div><div class="ca-sub">${i.codigo}${i.local?' · '+i.local:''}</div></div><span class="badge low">Atenção</span></div>`;
+    });
+  }
+  document.getElementById('painel-consumivel-alerts').innerHTML = cAlerts;
+
+  const moves = [
+    ...state.entradas.map(e=>({...e,tipo:'entrada'})),
+    ...state.saidas.map(s=>({...s,tipo:'saida'}))
+  ].sort((a,b)=>((b.data||'')+(b.hora||'')).localeCompare((a.data||'')+(a.hora||'')));
+  const rEl = document.getElementById('recent-movements');
+  const recent = moves.slice(0,8);
+  if (!recent.length) { rEl.innerHTML=`<div class="empty-state"><div class="icon">📭</div><p>Nenhuma movimentação registrada</p></div>`; return; }
+  rEl.innerHTML = recent.map(m=>{
+    const isEnt=m.tipo==='entrada';
+    return `<div class="history-card"><div class="h-icon ${isEnt?'in':'out'}">${isEnt?'📥':'📤'}</div><div class="h-info"><div class="h-title">${m.nome||getNome(m.codigo)}</div><div class="h-sub">${isEnt?`Responsável: ${m.responsavel||'-'}`:`Retirado por: ${m.pessoa||'-'} · ${m.setor||''}`}</div></div><div class="h-right"><div class="h-qty ${isEnt?'in':'out'}">${isEnt?'+':'-'}${m.qtd}</div><div class="h-date">${formatDate(m.data)}</div></div></div>`;
+  }).join('');
+}
+
+// ============================================================
+// CONSUMÍVEIS
+// ============================================================
+function renderConsumiveis() {
+  syncStockCounts();
+  const q = norm(document.getElementById('search-consumiveis').value||'');
+  const fn = document.getElementById('filter-nivel').value;
+  let items = state.estoque.filter(i=>isConsumivel(i));
+  if (q) items = items.filter(i=>norm(i.codigo).includes(q)||norm(i.nome).includes(q));
+  if (fn) items = items.filter(i=>(i.nivel||'medio')===fn);
+  document.getElementById('tab-consumiveis-count').textContent = state.estoque.filter(i=>isConsumivel(i)).length;
+  const tbody = document.getElementById('tbody-consumiveis');
+  if (!items.length) { tbody.innerHTML=`<tr><td colspan="6" style="text-align:center;padding:40px;color:var(--text3)">Nenhum consumível encontrado</td></tr>`; return; }
+  const lbl={baixo:'🔴 Baixo',medio:'🟡 Médio',bastante:'🟢 Bastante'};
+  tbody.innerHTML = items.map(item=>{
+    const n=item.nivel||'medio';
+    const rc=n==='bastante'?'consumivel-row nivel-bastante-row':n==='baixo'?'consumivel-row nivel-baixo-row':'consumivel-row';
+    return `<tr class="${rc}">
+      <td><span class="code">${item.codigo}</span></td>
+      <td><strong>${item.nome}</strong>${item.obs?`<br><span style="font-size:11px;color:var(--text3)">${item.obs}</span>`:''}</td>
+      <td style="color:var(--text2);font-size:12px">${item.local||'—'}</td>
+      <td><span class="badge nivel-${n}">${lbl[n]}</span></td>
+      <td><div style="display:flex;gap:5px;">
+        <button class="btn btn-sm ${n==='baixo'?'btn-red':'btn-ghost'}" onclick="atualizarNivel('${item.codigo}','baixo')">🔴 Baixo</button>
+        <button class="btn btn-sm ${n==='medio'?'btn-yellow':'btn-ghost'}" onclick="atualizarNivel('${item.codigo}','medio')">🟡 Médio</button>
+        <button class="btn btn-sm ${n==='bastante'?'btn-green':'btn-ghost'}" onclick="atualizarNivel('${item.codigo}','bastante')">🟢 Bastante</button>
+      </div></td>
+      <td><div style="display:flex;gap:4px;">
+        <button class="btn btn-ghost btn-sm" onclick="abrirEdicao('${item.codigo}')">✏️</button>
+        <button class="btn btn-ghost btn-sm" onclick="confirmarExclusao('${item.codigo}')" style="color:var(--red)">🗑️</button>
+      </div></td>
+    </tr>`;
+  }).join('');
+}
+
+// ============================================================
+// ESTOQUE
+// ============================================================
+let estoquePage = 1;
+const estoquePageSize = 15;
+function renderEstoque() {
+  syncStockCounts();
+  const q=norm(document.getElementById('search-estoque').value||'');
+  const cat=document.getElementById('filter-categoria').value;
+  const st=document.getElementById('filter-status').value;
+  let items=state.estoque.filter(i=>{
+    if (q&&!norm(i.codigo).includes(q)&&!norm(i.nome).includes(q)) return false;
+    if (cat&&i.categoria!==cat) return false;
+    if (st&&getStatus(i)!==st) return false;
+    return true;
+  });
+  document.getElementById('tab-estoque-count').textContent=items.length;
+  const pages=Math.max(1,Math.ceil(items.length/estoquePageSize));
+  if (estoquePage>pages) estoquePage=1;
+  const slice=items.slice((estoquePage-1)*estoquePageSize,estoquePage*estoquePageSize);
+  const tbody=document.getElementById('tbody-estoque');
+  if (!slice.length){tbody.innerHTML=`<tr><td colspan="8" style="text-align:center;padding:40px;color:var(--text3)">Nenhum item</td></tr>`;return;}
+  const nivelLbl={baixo:'🔴 Baixo — Pedir mais',medio:'🟡 Médio — Atenção',bastante:'🟢 Bastante — OK'};
+  tbody.innerHTML=slice.map(item=>{
+    const s=getStatus(item); const isC=isConsumivel(item);
+    let stockCell,badgeCell;
+    if(isC){
+      const n=item.nivel||'medio';
+      stockCell=`<span class="badge nivel-${n}">${nivelLbl[n]}</span>`;
+      badgeCell=`<span class="chip consumivel">Consumível</span>`;
+    } else {
+      const stock=getStock(item);
+      const pct=item.minimo>0?Math.min(100,Math.round((stock/(item.minimo*2))*100)):(stock>0?100:0);
+      const barColor=s==='ok'?'var(--green)':s==='low'?'var(--yellow)':'var(--red)';
+      stockCell=`<div class="stock-bar"><span class="qty" style="min-width:20px">${stock}</span><div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${barColor}"></div></div></div>`;
+      badgeCell=s==='ok'?'<span class="badge ok">✅ OK</span>':s==='low'?'<span class="badge low">⚠️ Baixo</span>':'<span class="badge critical">🔴 Crítico</span>';
+    }
+    return `<tr>
+      <td><span class="code">${item.codigo}</span></td>
+      <td>${item.nome}</td>
+      <td><span class="chip ${isC?'consumivel':''}">${item.categoria}</span></td>
+      <td style="color:var(--text2);font-size:12px">${item.local||'—'}</td>
+      <td>${isC?'<span style="color:var(--text3);font-size:11px">—</span>':`<span class="qty">${item.minimo}</span>`}</td>
+      <td>${stockCell}</td>
+      <td>${badgeCell}</td>
+      <td><div style="display:flex;gap:4px">${!isC?`<button class="btn btn-ghost btn-sm" onclick="quickEntrada('${item.codigo}')">+</button><button class="btn btn-ghost btn-sm" onclick="quickSaida('${item.codigo}')">−</button>`:''}<button class="btn btn-ghost btn-sm" onclick="abrirEdicao('${item.codigo}')">✏️</button><button class="btn btn-ghost btn-sm" onclick="confirmarExclusao('${item.codigo}')" style="color:var(--red)">🗑️</button></div></td>
+    </tr>`;
+  }).join('');
+  const pag=document.getElementById('paginacao-estoque');
+  if(pages<=1){pag.innerHTML=`<span>${items.length} itens</span>`;return;}
+  let btns=`<span>${items.length} itens</span><div class="pagination-btns"><button class="page-btn" onclick="goPage(${estoquePage-1})" ${estoquePage===1?'disabled':''}>‹</button>`;
+  for(let i=1;i<=pages;i++) btns+=`<button class="page-btn ${i===estoquePage?'active':''}" onclick="goPage(${i})">${i}</button>`;
+  btns+=`<button class="page-btn" onclick="goPage(${estoquePage+1})" ${estoquePage===pages?'disabled':''}>›</button></div>`;
+  pag.innerHTML=btns;
+}
+function goPage(p){estoquePage=p;renderEstoque();}
+
+// ============================================================
+// ENTRADAS / SAÍDAS / HISTÓRICO
+// ============================================================
+function renderEntradas(){
+  const q=norm(document.getElementById('search-entradas').value||'');
+  const fd=document.getElementById('filter-ent-data').value;
+  let items=state.entradas.filter(e=>{
+    if(q&&!norm(e.codigo).includes(q)&&!norm(e.nome||getNome(e.codigo)).includes(q)&&!norm(e.responsavel||'').includes(q))return false;
+    if(fd&&e.data!==fd)return false;
+    return true;
+  });
+  document.getElementById('tab-entradas-count').textContent=state.entradas.length;
+  const tbody=document.getElementById('tbody-entradas');
+  if(!items.length){tbody.innerHTML=`<tr><td colspan="7" style="text-align:center;padding:40px;color:var(--text3)">Nenhuma entrada</td></tr>`;return;}
+  tbody.innerHTML=[...items].reverse().map(e=>`<tr>
+    <td style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--text2)">${formatDate(e.data)}</td>
+    <td><span class="code">${e.codigo}</span></td><td>${e.nome||getNome(e.codigo)}</td>
+    <td><span class="qty" style="color:var(--green)">+${e.qtd}</span></td>
+    <td>${e.responsavel||'—'}</td><td style="color:var(--text2);font-size:12px">${e.obs||'—'}</td>
+    <td><button class="btn btn-ghost btn-sm" onclick="confirmarEstorno('entrada',${e.id})" style="color:var(--yellow)">↩️ Estornar</button></td>
+  </tr>`).join('');
+}
+
+function renderSaidas(){
+  const q=norm(document.getElementById('search-saidas').value||'');
+  const fd=document.getElementById('filter-sai-data').value;
+  let items=state.saidas.filter(s=>{
+    if(q&&!norm(s.codigo).includes(q)&&!norm(s.nome||getNome(s.codigo)).includes(q)&&!norm(s.pessoa||'').includes(q)&&!norm(s.setor||'').includes(q))return false;
+    if(fd&&s.data!==fd)return false;
+    return true;
+  });
+  document.getElementById('tab-saidas-count').textContent=state.saidas.length;
+  const tbody=document.getElementById('tbody-saidas');
+  if(!items.length){tbody.innerHTML=`<tr><td colspan="9" style="text-align:center;padding:40px;color:var(--text3)">Nenhuma saída</td></tr>`;return;}
+  tbody.innerHTML=[...items].reverse().map(s=>`<tr>
+    <td style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--text2)">${formatDate(s.data)}</td>
+    <td style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--text2)">${s.hora||'—'}</td>
+    <td style="font-weight:600">${s.pessoa||'—'}</td><td><span class="code">${s.codigo}</span></td>
+    <td>${s.nome||getNome(s.codigo)}</td><td><span class="qty" style="color:var(--red)">−${s.qtd}</span></td>
+    <td style="color:var(--text2)">${s.setor||'—'}</td><td style="color:var(--text2);font-size:12px">${s.destino||'—'}</td>
+    <td><button class="btn btn-ghost btn-sm" onclick="confirmarEstorno('saida',${s.id})" style="color:var(--yellow)">↩️ Estornar</button></td>
+  </tr>`).join('');
+}
+
+function renderHistorico(){
+  const q=norm(document.getElementById('search-historico').value||'');
+  const tipo=document.getElementById('filter-tipo').value;
+  const de=document.getElementById('filter-hist-de').value;
+  const ate=document.getElementById('filter-hist-ate').value;
+  let moves=[];
+  if(!tipo||tipo==='entrada') state.entradas.forEach(e=>moves.push({...e,tipo:'entrada'}));
+  if(!tipo||tipo==='saida')   state.saidas.forEach(s=>moves.push({...s,tipo:'saida'}));
+  moves.sort((a,b)=>((b.data||'')+(b.hora||'')).localeCompare((a.data||'')+(a.hora||'')));
+  if(q) moves=moves.filter(m=>norm(m.codigo).includes(q)||norm(m.nome||getNome(m.codigo)).includes(q)||norm(m.responsavel||'').includes(q)||norm(m.pessoa||'').includes(q));
+  if(de) moves=moves.filter(m=>m.data>=de);
+  if(ate) moves=moves.filter(m=>m.data<=ate);
+  document.getElementById('tab-historico-count').textContent=moves.length;
+  const el=document.getElementById('historico-list');
+  if(!moves.length){el.innerHTML=`<div class="empty-state"><div class="icon">📋</div><p>Nenhuma movimentação</p></div>`;return;}
+  el.innerHTML=moves.map(m=>{
+    const isEnt=m.tipo==='entrada';
+    const sub=isEnt?`Responsável: <strong>${m.responsavel||'—'}</strong>${m.obs?' · '+m.obs:''}` :`Retirado por: <strong>${m.pessoa||'—'}</strong> · ${m.setor||'—'}${m.destino?' · '+m.destino:''}`;
+    return `<div class="history-card"><div class="h-icon ${isEnt?'in':'out'}">${isEnt?'📥':'📤'}</div><div class="h-info"><div class="h-title"><span class="code" style="font-size:11px">${m.codigo}</span> ${m.nome||getNome(m.codigo)}</div><div class="h-sub" style="font-size:12px">${sub}</div></div><div class="h-right"><div class="h-qty ${isEnt?'in':'out'}">${isEnt?'+':'−'}${m.qtd}</div><div class="h-date">${formatDate(m.data)}${m.hora?' · '+m.hora:''}</div><div style="margin-top:4px"><span class="badge ${isEnt?'entrada':'saida'}">${isEnt?'ENTRADA':'SAÍDA'}</span></div></div></div>`;
+  }).join('');
+}
+
+function limparFiltrosHistorico(){
+  document.getElementById('search-historico').value='';
+  document.getElementById('filter-tipo').value='';
+  document.getElementById('filter-hist-de').value='';
+  document.getElementById('filter-hist-ate').value='';
+  renderHistorico();
+}
+
+// ============================================================
+// AUTOCOMPLETE
+// ============================================================
+function norm(str){return(str||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');}
+function buscarItens(q){
+  if(!q||q.trim().length===0)return[];
+  const nq=norm(q.trim());
+  return state.estoque.filter(i=>!isConsumivel(i)&&(norm(i.codigo).includes(nq)||norm(i.nome).includes(nq))).slice(0,10);
+}
+function renderDropdown(prefix,q){
+  syncStockCounts();
+  const dd=document.getElementById(prefix+'-dropdown');
+  const matches=buscarItens(q);
+  if(!matches.length){
+    if(q.trim().length>0){dd.innerHTML=`<div class="ac-empty">Nenhum item para "${q}"</div>`;dd.classList.add('open');}
+    else dd.classList.remove('open');
+    return;
+  }
+  dd.innerHTML=matches.map(item=>{
+    const stock=getStock(item);const s=getStatus(item);const sc=s==='ok'?'ok':s==='low'?'low':'zero';
+    return `<div class="ac-item" onmousedown="selecionarItem('${prefix}','${item.codigo}')"><span class="ac-code">${item.codigo}</span><span class="ac-name">${item.nome}</span><span class="ac-cat">${item.categoria}</span><span class="ac-stock ${sc}">${stock<=0?'0':stock} un.</span></div>`;
+  }).join('');
+  dd.classList.add('open');
+}
+function onBuscaInput(prefix){
+  const q=document.getElementById(prefix+'-busca').value;
+  document.getElementById(prefix+'-codigo-hidden').value='';
+  ocultarPreview(prefix);
+  renderDropdown(prefix,q);
+}
+function tentarAutoSelect(prefix){
+  if(document.getElementById(prefix+'-codigo-hidden').value)return;
+  const q=document.getElementById(prefix+'-busca').value.trim();
+  if(!q)return;
+  const exato=state.estoque.find(i=>norm(i.codigo)===norm(q)&&!isConsumivel(i));
+  if(exato){selecionarItem(prefix,exato.codigo);return;}
+  const matches=buscarItens(q);
+  if(matches.length===1)selecionarItem(prefix,matches[0].codigo);
+}
+function selecionarItem(prefix,codigo){
+  const item=state.estoque.find(i=>i.codigo===codigo);if(!item)return;
+  syncStockCounts();
+  document.getElementById(prefix+'-busca').value=item.codigo+' — '+item.nome;
+  document.getElementById(prefix+'-codigo-hidden').value=codigo;
+  document.getElementById(prefix+'-dropdown').classList.remove('open');
+  mostrarPreview(prefix,item);
+}
+function mostrarPreview(prefix,item){
+  syncStockCounts();
+  const stock=getStock(item);const s=getStatus(item);
+  const cor=s==='ok'?'var(--green)':s==='low'?'var(--yellow)':'var(--red)';
+  const el=document.getElementById(prefix+'-preview');
+  el.innerHTML=`<span class="chip">${item.categoria}</span><strong style="margin-left:4px">${item.nome}</strong><span style="color:var(--text3);margin:0 4px">·</span>Estoque: <strong style="color:${cor};margin-left:4px">${stock} unid.</strong>${item.local?`<span style="color:var(--text3);margin:0 4px">·</span>${item.local}`:''}`;
+  el.classList.add('visible');
+}
+function ocultarPreview(prefix){
+  const el=document.getElementById(prefix+'-preview');el.classList.remove('visible');el.innerHTML='';
+}
+document.addEventListener('click',e=>{if(!e.target.closest('.autocomplete-wrap'))document.querySelectorAll('.autocomplete-dropdown').forEach(d=>d.classList.remove('open'));});
+document.getElementById('ent-busca').addEventListener('input',()=>onBuscaInput('ent'));
+document.getElementById('sai-busca').addEventListener('input',()=>onBuscaInput('sai'));
+
+// ============================================================
+// MODALS
+// ============================================================
+function openModal(type){
+  const today=new Date().toISOString().split('T')[0];
+  const now=new Date().toTimeString().slice(0,5);
+  if(type==='entrada'){
+    document.getElementById('ent-data').value=today;
+    ['ent-responsavel','ent-busca','ent-obs'].forEach(id=>document.getElementById(id).value='');
+    document.getElementById('ent-codigo-hidden').value='';document.getElementById('ent-qtd').value='';
+    document.getElementById('ent-dropdown').classList.remove('open');ocultarPreview('ent');
+    document.getElementById('modal-entrada').classList.add('open');
+    setTimeout(()=>document.getElementById('ent-responsavel').focus(),100);
+  } else if(type==='saida'){
+    document.getElementById('sai-data').value=today;document.getElementById('sai-hora').value=now;
+    ['sai-pessoa','sai-busca','sai-setor','sai-destino'].forEach(id=>document.getElementById(id).value='');
+    document.getElementById('sai-codigo-hidden').value='';document.getElementById('sai-qtd').value='';
+    document.getElementById('sai-dropdown').classList.remove('open');ocultarPreview('sai');
+    document.getElementById('modal-saida').classList.add('open');
+    setTimeout(()=>document.getElementById('sai-pessoa').focus(),100);
+  } else if(type==='cadastro'){
+    document.getElementById('cad-codigo').value=nextCode();
+    ['cad-nome','cad-obs','cad-local','cad-local-c'].forEach(id=>document.getElementById(id).value='');
+    document.getElementById('cad-categoria').value='';document.getElementById('cad-minimo').value='';
+    document.getElementById('cad-nivel').value='';
+    ['baixo','medio','bastante'].forEach(n=>{const b=document.getElementById('cad-nivel-'+n);if(b)b.className='nivel-btn';});
+    document.getElementById('cad-nivel-field').style.display='none';
+    document.getElementById('cad-minimo-field').style.display='grid';
+    document.getElementById('cad-local-consumivel').style.display='none';
+    document.getElementById('modal-cadastro').classList.add('open');
+  }
+}
+function closeModal(type){document.getElementById('modal-'+type).classList.remove('open');}
+document.querySelectorAll('.modal-overlay').forEach(o=>o.addEventListener('click',e=>{if(e.target===o)o.classList.remove('open');}));
+function quickEntrada(codigo){openModal('entrada');const item=state.estoque.find(i=>i.codigo===codigo);if(item)setTimeout(()=>preencherModal('ent',item),120);}
+function quickSaida(codigo){openModal('saida');const item=state.estoque.find(i=>i.codigo===codigo);if(item)setTimeout(()=>preencherModal('sai',item),120);}
+function preencherModal(prefix,item){if(!item)return;document.getElementById(prefix+'-busca').value=item.codigo+' — '+item.nome;document.getElementById(prefix+'-codigo-hidden').value=item.codigo;mostrarPreview(prefix,item);document.getElementById(prefix+'-qtd').focus();}
+
+// ============================================================
+// EDITAR / EXCLUIR
+// ============================================================
+function abrirEdicao(codigo){
+  const item=state.estoque.find(i=>i.codigo===codigo);if(!item)return;
+  document.getElementById('edit-codigo').value=item.codigo;
+  document.getElementById('edit-nome').value=item.nome;
+  document.getElementById('edit-categoria').value=item.categoria;
+  document.getElementById('edit-minimo').value=item.minimo;
+  document.getElementById('edit-local').value=item.local||'';
+  document.getElementById('edit-local-c').value=item.local||'';
+  document.getElementById('edit-obs').value=item.obs||'';
+  document.getElementById('edit-nivel').value=item.nivel||'';
+  ['baixo','medio','bastante'].forEach(n=>{const b=document.getElementById('edit-nivel-'+n);if(b)b.className='nivel-btn';});
+  if(item.nivel)selecionarNivel('edit',item.nivel);
+  const isC=isConsumivel(item);
+  document.getElementById('edit-nivel-field').style.display=isC?'block':'none';
+  document.getElementById('edit-minimo-field').style.display=isC?'none':'grid';
+  document.getElementById('edit-local-consumivel').style.display=isC?'block':'none';
+  document.getElementById('modal-editar').classList.add('open');
+}
+async function salvarEdicao(){
+  const codigo=document.getElementById('edit-codigo').value;
+  const item=state.estoque.find(i=>i.codigo===codigo);if(!item)return;
+  const nome=document.getElementById('edit-nome').value.trim();
+  const cat=document.getElementById('edit-categoria').value;
+  const isC=cat==='Consumível';
+  if(!nome)return toast('Informe o nome','error');
+  if(!cat)return toast('Selecione a categoria','error');
+  if(isC){
+    const nivel=document.getElementById('edit-nivel').value;
+    if(!nivel)return toast('Selecione o nível','error');
+    item.nivel=nivel;item.local=document.getElementById('edit-local-c').value.trim();item.minimo=0;
+  } else {
+    const min=parseInt(document.getElementById('edit-minimo').value);
+    if(isNaN(min)||min<0)return toast('Qtd mínima inválida','error');
+    item.minimo=min;item.local=document.getElementById('edit-local').value.trim();item.nivel='';
+  }
+  item.nome=nome;item.categoria=cat;item.obs=document.getElementById('edit-obs').value.trim();
+  await salvarDados();
+  closeModal('editar');
+  toast(`✅ "${nome}" atualizado!`,'success');
+  renderEstoque();renderConsumiveis();renderPainel();
+}
+function confirmarExclusao(codigo){
+  const item=state.estoque.find(i=>i.codigo===codigo);if(!item)return;
+  const stock=isConsumivel(item)?0:getStock(item);
+  showConfirm('🗑️','Excluir Item',`Excluir "${item.nome}"?${stock>0?`<br><strong style="color:var(--red)">${stock} unidade(s) em estoque!</strong>`:''}`,
+    'btn-red','Excluir',async()=>{
+      state.estoque=state.estoque.filter(i=>i.codigo!==codigo);
+      await salvarDados();
+      toast(`🗑️ "${item.nome}" excluído`,'info');
+      renderEstoque();renderConsumiveis();renderPainel();updateCounts();
+    });
+}
+
+// ============================================================
+// ESTORNO
+// ============================================================
+function confirmarEstorno(tipo,id){
+  const lista=tipo==='entrada'?state.entradas:state.saidas;
+  const reg=lista.find(r=>r.id===id);if(!reg)return;
+  showConfirm('↩️','Estornar',`Remover ${tipo==='entrada'?'entrada':'saída'} de <strong>${reg.qtd}x ${reg.nome||getNome(reg.codigo)}</strong>?`,
+    'btn-yellow','Estornar',async()=>{
+      if(tipo==='entrada')state.entradas=state.entradas.filter(r=>r.id!==id);
+      else state.saidas=state.saidas.filter(r=>r.id!==id);
+      await salvarDados();
+      toast('↩️ Estornado!','info');
+      renderPainel();renderEntradas();renderSaidas();renderHistorico();updateCounts();
+    });
+}
+
+// ============================================================
+// SALVAR ENTRADA / SAÍDA / CADASTRO
+// ============================================================
+async function salvarEntrada(){
+  tentarAutoSelect('ent');
+  const data=document.getElementById('ent-data').value;
+  const resp=document.getElementById('ent-responsavel').value.trim();
+  const codigo=document.getElementById('ent-codigo-hidden').value;
+  const qtd=parseInt(document.getElementById('ent-qtd').value);
+  const obs=document.getElementById('ent-obs').value.trim();
+  if(!data)return toast('Informe a data','error');
+  if(!resp)return toast('Informe o responsável','error');
+  if(!codigo)return toast('Selecione um item','error');
+  if(!qtd||qtd<1)return toast('Quantidade inválida','error');
+  const item=state.estoque.find(i=>i.codigo===codigo);
+  state.entradas.push({id:Date.now(),data,codigo,nome:item?.nome,qtd,responsavel:resp,obs});
+  await salvarDados();
+  closeModal('entrada');
+  toast(`✅ ${qtd}x ${item?.nome} entrou!`,'success');
+  renderPainel();updateCounts();
+}
+
+async function salvarSaida(){
+  tentarAutoSelect('sai');
+  const data=document.getElementById('sai-data').value;
+  const hora=document.getElementById('sai-hora').value;
+  const pessoa=document.getElementById('sai-pessoa').value.trim();
+  const codigo=document.getElementById('sai-codigo-hidden').value;
+  const qtd=parseInt(document.getElementById('sai-qtd').value);
+  const setor=document.getElementById('sai-setor').value.trim();
+  const destino=document.getElementById('sai-destino').value.trim();
+  if(!data)return toast('Informe a data','error');
+  if(!pessoa)return toast('Informe quem está retirando','error');
+  if(!codigo)return toast('Selecione um item','error');
+  if(!qtd||qtd<1)return toast('Quantidade inválida','error');
+  if(!setor)return toast('Informe o setor','error');
+  syncStockCounts();
+  const item=state.estoque.find(i=>i.codigo===codigo);
+  const stock=getStock(item);
+  if(qtd>stock)return toast(`Estoque insuficiente! Disponível: ${stock}`,'error');
+  const doSave=async()=>{
+    state.saidas.push({id:Date.now(),data,hora,pessoa,codigo,nome:item?.nome,qtd,setor,destino});
+    await salvarDados();
+    closeModal('saida');
+    toast(`📤 ${qtd}x ${item?.nome} saiu para ${pessoa}!`,'success');
+    renderPainel();updateCounts();
+  };
+  if(stock-qtd<=0){showConfirm('⚠️','Estoque vai Zerar!',`<strong>${item?.nome}</strong> ficará com <strong style="color:var(--red)">0 unidades</strong>. Continuar?`,'btn-red','Confirmar',doSave);}
+  else if(stock-qtd<=item.minimo){showConfirm('⚠️','Abaixo do mínimo',`<strong>${item?.nome}</strong> ficará com <strong style="color:var(--yellow)">${stock-qtd} unid.</strong> (mínimo: ${item.minimo}). Continuar?`,'btn-yellow','Confirmar',doSave);}
+  else doSave();
+}
+
+async function salvarCadastro(){
+  const codigo=document.getElementById('cad-codigo').value.trim().toUpperCase();
+  const nome=document.getElementById('cad-nome').value.trim();
+  const cat=document.getElementById('cad-categoria').value;
+  const obs=document.getElementById('cad-obs').value.trim();
+  const isC=cat==='Consumível';
+  if(!codigo)return toast('Informe o código','error');
+  if(!nome)return toast('Informe o nome','error');
+  if(!cat)return toast('Selecione a categoria','error');
+  if(state.estoque.find(i=>i.codigo===codigo))return toast('Código já existe!','error');
+  let min=0,local='',nivel='';
+  if(isC){
+    nivel=document.getElementById('cad-nivel').value;
+    if(!nivel)return toast('Selecione o nível do consumível','error');
+    local=document.getElementById('cad-local-c').value.trim();
+  } else {
+    min=parseInt(document.getElementById('cad-minimo').value);
+    if(isNaN(min)||min<0)return toast('Qtd mínima inválida','error');
+    local=document.getElementById('cad-local').value.trim();
+  }
+  state.estoque.push({codigo,nome,categoria:cat,local,minimo:min,entradas:0,saidas:0,obs,nivel});
+  await salvarDados();
+  closeModal('cadastro');
+  toast(`✅ "${nome}" cadastrado!`,'success');
+  renderPainel();renderConsumiveis();updateCounts();
+  if(document.getElementById('panel-estoque').classList.contains('active'))renderEstoque();
+}
+
+// ============================================================
+// CONFIRM / BACKUP / UTILS
+// ============================================================
+let _confirmCallback=null;
+function showConfirm(icon,title,msg,btnClass,btnLabel,cb){
+  document.getElementById('confirm-icon').textContent=icon;
+  document.getElementById('confirm-title').textContent=title;
+  document.getElementById('confirm-msg').innerHTML=msg;
+  document.getElementById('confirm-ok-btn').className='btn '+btnClass;
+  document.getElementById('confirm-ok-btn').textContent=btnLabel;
+  _confirmCallback=cb;
+  document.getElementById('confirm-overlay').classList.add('open');
+}
+function confirmAccept(){document.getElementById('confirm-overlay').classList.remove('open');if(_confirmCallback){_confirmCallback();_confirmCallback=null;}}
+function confirmReject(){document.getElementById('confirm-overlay').classList.remove('open');_confirmCallback=null;}
+
+function exportarBackup(){
+  const data=JSON.stringify(state,null,2);
+  const blob=new Blob([data],{type:'application/json'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;
+  a.download=`estoque-ti-backup-${new Date().toISOString().slice(0,10)}.json`;a.click();
+  URL.revokeObjectURL(url);toast('⬇️ Backup exportado!','success');
+}
+function importarBackup(event){
+  const file=event.target.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=e=>{
+    try{
+      const imported=JSON.parse(e.target.result);
+      if(!imported.estoque||!imported.entradas||!imported.saidas)return toast('Arquivo inválido!','error');
+      showConfirm('⬆️','Importar Backup',`Substituir dados atuais por backup com <strong>${imported.estoque.length} itens</strong>?`,'btn-red','Importar',async()=>{
+        state=imported;state.estoque.forEach(i=>{if(!i.nivel)i.nivel='';});
+        await salvarDados();renderPainel();updateCounts();toast('⬆️ Importado!','success');
+      });
+    }catch(err){toast('Erro ao ler JSON!','error');}
+    event.target.value='';
+  };
+  reader.readAsText(file);
+}
+
+function getNome(codigo){return state.estoque.find(i=>i.codigo===codigo)?.nome||codigo;}
+function formatDate(d){if(!d)return'—';const p=d.split('T')[0].split('-');return p.length===3?`${p[2]}/${p[1]}/${p[0]}`:d;}
+function nextCode(){const nums=state.estoque.map(i=>parseInt(i.codigo.replace(/\D/g,''))).filter(n=>!isNaN(n));return'TI-'+String((nums.length?Math.max(...nums):0)+1).padStart(3,'0');}
+function toast(msg,type='info'){
+  const c=document.getElementById('toast-container');const t=document.createElement('div');
+  t.className=`toast ${type}`;
+  const icons={success:'✅',error:'❌',info:'ℹ️',warning:'⚠️'};
+  t.innerHTML=`<span>${icons[type]||'ℹ️'}</span><span>${msg}</span>`;
+  c.appendChild(t);
+  setTimeout(()=>{t.style.opacity='0';t.style.transform='translateX(20px)';t.style.transition='all 0.3s';setTimeout(()=>t.remove(),300);},3500);
+}
+function updateCounts(){
+  syncStockCounts();
+  document.getElementById('tab-estoque-count').textContent=state.estoque.length;
+  document.getElementById('tab-consumiveis-count').textContent=state.estoque.filter(i=>isConsumivel(i)).length;
+  document.getElementById('tab-entradas-count').textContent=state.entradas.length;
+  document.getElementById('tab-saidas-count').textContent=state.saidas.length;
+  document.getElementById('tab-historico-count').textContent=state.entradas.length+state.saidas.length;
+}
+
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){['entrada','saida','cadastro','editar'].forEach(m=>closeModal(m));confirmReject();}
+});
+
+// ============================================================
+// INIT
+// ============================================================
+carregarDados();
+conectarSSE();
+</script>
+</body>
+</html>
